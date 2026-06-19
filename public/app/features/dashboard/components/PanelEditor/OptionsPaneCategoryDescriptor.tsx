@@ -15,6 +15,9 @@ export interface OptionsPaneCategoryDescriptorProps {
   isNested?: boolean;
   itemsCount?: number;
   customRender?: () => React.ReactNode;
+  headerActions?: React.ReactNode;
+  collapseIconPlacement?: 'left' | 'right';
+  compactToggle?: boolean;
   sandboxId?: string;
   /**
    * When set will disable category and show tooltip with disabledText on

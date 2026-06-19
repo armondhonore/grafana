@@ -4,9 +4,10 @@ import { useCallback, useMemo } from 'react';
 import { VariableHide } from '@grafana/data';
 import { t, Trans } from '@grafana/i18n';
 import { type SceneVariableSet, type SceneVariable, sceneUtils } from '@grafana/scenes';
-import { Box, Button } from '@grafana/ui';
+import { Box, Button, IconButton } from '@grafana/ui';
 
 import { type DashboardScene } from '../../scene/DashboardScene';
+import { VariableEditableElement } from '../../settings/variables/VariableEditableElement';
 import { DashboardInteractions } from '../../utils/interactions';
 import { getDashboardSceneFor } from '../../utils/utils';
 import { openAddFilterForm } from '../add-new/AddFilters';
@@ -35,6 +36,14 @@ export function DashboardFiltersList({ variableSet }: { variableSet: SceneVariab
     editPane.selectObject(variable);
   }, []);
 
+  const onDuplicateFilter = useCallback((variable: SceneVariable) => {
+    new VariableEditableElement(variable).onDuplicate();
+  }, []);
+
+  const onDeleteFilter = useCallback((variable: SceneVariable) => {
+    new VariableEditableElement(variable).onConfirmDelete();
+  }, []);
+
   const onDragEnd = useMemo(
     () =>
       createDragEndHandler(
@@ -58,34 +67,28 @@ export function DashboardFiltersList({ variableSet }: { variableSet: SceneVariab
       <DraggableList
         items={visible}
         droppableId={ID_FILTERS_VISIBLE_LIST}
-        title={t('dashboard-scene.filters-list.title-above-dashboard', '', {
-          count: visible.length,
-          defaultValue_one: 'Above dashboard ({{count}})',
-          defaultValue_other: 'Above dashboard ({{count}})',
-        })}
-        onClickItem={onClickFilter}
+        title={t('dashboard-scene.filters-list.title-above-dashboard', "Above dashboard")}
+        onEditItem={onClickFilter}
+        onDuplicateItem={onDuplicateFilter}
+        onDeleteItem={onDeleteFilter}
         renderItemLabel={renderItemLabel}
       />
       <DraggableList
         items={controlsMenu}
         droppableId={ID_FILTERS_CONTROLS_MENU_LIST}
-        title={t('dashboard-scene.filters-list.title-controls-menu', '', {
-          count: controlsMenu.length,
-          defaultValue_one: 'Controls menu ({{count}})',
-          defaultValue_other: 'Controls menu ({{count}})',
-        })}
-        onClickItem={onClickFilter}
+        title={t('dashboard-scene.filters-list.title-controls-menu', "Controls menu")}
+        onEditItem={onClickFilter}
+        onDuplicateItem={onDuplicateFilter}
+        onDeleteItem={onDeleteFilter}
         renderItemLabel={renderItemLabel}
       />
       <DraggableList
         items={hidden}
         droppableId={ID_FILTERS_HIDDEN_LIST}
-        title={t('dashboard-scene.filters-list.title-hidden', '', {
-          count: hidden.length,
-          defaultValue_one: 'Hidden ({{count}})',
-          defaultValue_other: 'Hidden ({{count}})',
-        })}
-        onClickItem={onClickFilter}
+        title={t('dashboard-scene.filters-list.title-hidden', "Hidden")}
+        onEditItem={onClickFilter}
+        onDuplicateItem={onDuplicateFilter}
+        onDeleteItem={onDeleteFilter}
         renderItemLabel={renderItemLabel}
       />
     </DragDropContext>
@@ -94,11 +97,15 @@ export function DashboardFiltersList({ variableSet }: { variableSet: SceneVariab
 
 const renderItemLabel = (v: SceneVariable) => <span data-testid="filter-name">{v.state.name}</span>;
 
-export function AddFilterButton({ dashboard }: { dashboard: DashboardScene }) {
-  const onAddFilter = useCallback(() => {
+function useAddFilter(dashboard: DashboardScene) {
+  return useCallback(() => {
     openAddFilterForm(dashboard, dashboard);
     DashboardInteractions.addFilterButtonClicked({ source: 'edit_pane' });
   }, [dashboard]);
+}
+
+export function AddFilterButton({ dashboard }: { dashboard: DashboardScene }) {
+  const onAddFilter = useAddFilter(dashboard);
 
   return (
     <Box display="flex" paddingTop={1} paddingBottom={1}>
@@ -106,5 +113,19 @@ export function AddFilterButton({ dashboard }: { dashboard: DashboardScene }) {
         <Trans i18nKey="dashboard-scene.filters-list.add-filter">Add filter</Trans>
       </Button>
     </Box>
+  );
+}
+
+export function AddFilterIconButton({ dashboard }: { dashboard: DashboardScene }) {
+  const onAddFilter = useAddFilter(dashboard);
+
+  return (
+    <IconButton
+      name="plus"
+      size="md"
+      variant="secondary"
+      onClick={onAddFilter}
+      tooltip={t('dashboard-scene.filters-list.add-filter', 'Add filter')}
+    />
   );
 }

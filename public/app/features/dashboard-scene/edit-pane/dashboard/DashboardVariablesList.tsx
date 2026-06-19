@@ -3,12 +3,13 @@ import { useCallback, useMemo } from 'react';
 
 import { VariableHide } from '@grafana/data';
 import { selectors } from '@grafana/e2e-selectors';
-import { t, Trans } from '@grafana/i18n';
+import { t } from '@grafana/i18n';
 import { config } from '@grafana/runtime';
 import { type SceneVariableSet, type SceneVariable, sceneUtils } from '@grafana/scenes';
-import { Box, Button } from '@grafana/ui';
+import { IconButton } from '@grafana/ui';
 
 import { type DashboardScene } from '../../scene/DashboardScene';
+import { VariableEditableElement } from '../../settings/variables/VariableEditableElement';
 import { openAddVariablePane } from '../../settings/variables/VariableTypeSelectionPane';
 import { getDefaultTopPlacementLabel, isEditableVariableType } from '../../settings/variables/utils';
 import { DashboardInteractions } from '../../utils/interactions';
@@ -58,6 +59,14 @@ export function DashboardVariablesList({
     editPane.selectObject(variable);
   }, []);
 
+  const onDuplicateVariable = useCallback((variable: SceneVariable) => {
+    new VariableEditableElement(variable).onDuplicate();
+  }, []);
+
+  const onDeleteVariable = useCallback((variable: SceneVariable) => {
+    new VariableEditableElement(variable).onConfirmDelete();
+  }, []);
+
   const onDragEnd = useMemo(
     () =>
       createDragEndHandler(
@@ -86,7 +95,9 @@ export function DashboardVariablesList({
           defaultValue_one: '{{placement}} ({{count}})',
           defaultValue_other: '{{placement}} ({{count}})',
         })}
-        onClickItem={onClickVariable}
+        onEditItem={onClickVariable}
+        onDuplicateItem={onDuplicateVariable}
+        onDeleteItem={onDeleteVariable}
         renderItemLabel={renderItemLabel}
       />
       <DraggableList
@@ -97,7 +108,9 @@ export function DashboardVariablesList({
           defaultValue_one: 'Controls menu ({{count}})',
           defaultValue_other: 'Controls menu ({{count}})',
         })}
-        onClickItem={onClickVariable}
+        onEditItem={onClickVariable}
+        onDuplicateItem={onDuplicateVariable}
+        onDeleteItem={onDeleteVariable}
         renderItemLabel={renderItemLabel}
       />
       <DraggableList
@@ -108,7 +121,9 @@ export function DashboardVariablesList({
           defaultValue_one: 'Hidden ({{count}})',
           defaultValue_other: 'Hidden ({{count}})',
         })}
-        onClickItem={onClickVariable}
+        onEditItem={onClickVariable}
+        onDuplicateItem={onDuplicateVariable}
+        onDeleteItem={onDeleteVariable}
         renderItemLabel={renderItemLabel}
       />
     </DragDropContext>
@@ -124,18 +139,14 @@ export function AddVariableButton({ dashboard }: { dashboard: DashboardScene }) 
   }, [dashboard]);
 
   return (
-    <Box display="flex" paddingTop={1} paddingBottom={1}>
-      <Button
-        fullWidth
-        icon="plus"
-        size="sm"
-        variant="secondary"
-        onClick={onAddVariable}
-        data-testid={selectors.components.PanelEditor.ElementEditPane.addVariableButton}
-      >
-        <Trans i18nKey="dashboard-scene.variables-list.add-variable">Add variable</Trans>
-      </Button>
-    </Box>
+    <IconButton
+      name="plus"
+      size="md"
+      variant="secondary"
+      onClick={onAddVariable}
+      tooltip={t('dashboard-scene.variables-list.add-variable', 'Add variable')}
+      data-testid={selectors.components.PanelEditor.ElementEditPane.addVariableButton}
+    />
   );
 }
 

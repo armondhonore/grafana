@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "skills": {
+    "pr-review": {
+      "source": "grafana/ai-kit",
+      "sourceType": "github",
+      "skillPath": "plugins/grafana-engineering/skills/pr-review/SKILL.md",
+      "computedHash": "6a3d99282164d69b4c340fbf3d762f9f40a16e6c3df077f868f24c714df9a5c0"
+    }
+  }
+}
