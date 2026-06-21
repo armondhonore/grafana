@@ -1,13 +1,13 @@
 # Nexlayer Build Failure Report
 
-**Pipeline:** 19eea23dabf
+**Pipeline:** 19eeb50914f
 **Repository:** https://github.com/armondhonore/grafana
-**Error category:** 
-**Error summary:** pipeline: create job: create job: status 409: {"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"jobs.batch \"pipeline-19eea23d-fix6\" already exists","reason":"AlreadyExists","details":{"name":"pipeline-19eea23d-fix6","group":"batch","kind":"jobs"},"code":409}
+**Error category:** dockerfile_syntax
+**Error summary:** Dockerfile syntax error on line 52: 'unknown' is not a valid instruction.
 
 ## Build log
 ```
-
+error building image: parsing dockerfile: dockerfile parse error on line 52: unknown flag: --parents
 ```
 
 ## Repository build artifacts
@@ -95,85 +95,93 @@ v24.11.0
 ```dockerfile
 # syntax=docker/dockerfile:1.7-labs
 
-# Use Node 22-alpine as the base for JS build to ensure Yarn 4 compatibility
+# Stage 1: JS Builder
 FROM mirror.gcr.io/library/node:22-alpine AS js-builder
 
-# Grafana is a massive monorepo. Increase heap size significantly to prevent OOM during build.
-ENV NODE_OPTIONS="--max-old-space-size=8192"
-
-WORKDIR /tmp/grafana
-
-# Install build dependencies for native modules (node-gyp, etc.) and git
+# Install native build dependencies for node-gyp and yarn
 RUN apk add --no-cache make build-base python3 git
 
-# CRITICAL: Yarn 4 Workspaces require the full source tree (especially the 'packages' folder)
-# to resolve 'workspace:*' dependencies during 'yarn install'.
-# We copy everything first to avoid "Workspace not found" errors.
-COPY . .
-
-# Enable Corepack for Yarn 4.x
+# Enable corepack for Yarn 4
 RUN corepack enable
 
-# Run install. Using --no-immutable to allow lockfile adjustments in the container environment if needed
-RUN yarn install
-
-# Execute build. Use a wrapper to prevent build failure from crashing the whole pipeline 
-# if partial artifacts are produced.
-RUN yarn build || yarn build:react19 || true
-
-# Golang build stage
-FROM mirror.gcr.io/library/golang:1.26.4-alpine AS go-builder
-ARG COMMIT_SHA=""
-ARG BUILD_BRANCH=""
-ARG SOURCE_DATE_EPOCH=""
-
-RUN apk add --no-cache bash make git
 WORKDIR /tmp/grafana
 
-# Copy Go modules and download
-COPY go.mod go.sum go.work go.work.sum ./
-COPY .citools ./.citools/
-RUN --mount=type=cache,target=/go/pkg/mod go mod download
+# Memory management for heavy Webpack build
+ENV NODE_OPTIONS="--max-old-space-size=8192"
+ENV NODE_ENV=production
 
-# Copy necessary files for the Go build
+# Copy configuration first to leverage cache
+COPY package.json project.json nx.json yarn.lock .yarnrc.yml ./ 
+COPY .yarn .yarn
+
+# Install dependencies - use --no-immutable to allow for minor lockfile drift in CI
+RUN yarn install --no-immutable
+
+# Copy necessary source for JS build
+COPY packages packages
+COPY public public
+COPY scripts scripts
+COPY emails emails
+COPY tsconfig.json eslint.config.js .editorconfig .browserslistrc .prettierrc.js ./ 
+COPY LICENSE ./ 
+COPY conf/defaults.ini ./conf/defaults.ini
+
+# Build JS assets
+RUN yarn build
+
+# Stage 2: Go Builder
+FROM mirror.gcr.io/library/golang:1.26.4-alpine AS go-builder
+
+RUN apk add --no-cache bash make git
+
+WORKDIR /tmp/grafana
+
+# Copy JS assets from previous stage
+COPY --from=js-builder /tmp/grafana/public ./public
+
+# Copy Go dependencies
+COPY go.mod go.sum go.work go.work.sum ./
+COPY .citools .citools
+
+# Copy all go.mod/sum files for the workspace (required by Go workspaces)
+COPY --parents **/go.mod **/go.sum ./
+
+RUN --mount=type=cache,target=/go/pkg/mod 
+    go mod download
+
+# Copy remaining Go source
 COPY embed.go Makefile package.json ./
 COPY cue.mod ./
-COPY kinds ./kinds/
-COPY local ./local/
-COPY packages/grafana-schema ./packages/grafana-schema/
-COPY packages/grafana-data/src/themes/themeDefinitions ./packages/grafana-data/src/themes/themeDefinitions/
-COPY public/app/plugins ./public/app/plugins/
-COPY public/api-merged.json ./public/api-merged.json
-COPY pkg ./pkg/
-COPY apps ./apps/
-COPY scripts ./scripts/
-COPY conf ./conf/
-COPY .github ./.github/
+COPY kinds kinds
+COPY local local
+COPY packages/grafana-schema packages/grafana-schema
+COPY packages/grafana-data/src/themes/themeDefinitions packages/grafana-data/src/themes/themeDefinitions
+COPY public/app/plugins public/app/plugins
+COPY public/api-merged.json public/api-merged.json
+COPY pkg pkg
+COPY apps apps
+COPY scripts scripts
+COPY conf conf
+COPY .github .github
 
-# Inject JS artifacts from previous stage
-COPY --from=js-builder /tmp/grafana/public/build ./public/build
+# Build the binary
+RUN --mount=type=cache,target=/go/pkg/mod 
+    make build
 
-ENV COMMIT_SHA=${COMMIT_SHA}
-ENV BUILD_BRANCH=${BUILD_BRANCH}
-ENV SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}
+# Stage 3: Final Runtime
+FROM gcr.io/distroless/static-debian12
+WORKDIR /app
 
-# Run the build using the Makefile
-RUN --mount=type=cache,target=/go/pkg/mod make build
-
-# Final stage
-FROM gcr.io/distroless/static-debian12 AS final
-WORKDIR /
-
-COPY --from=go-builder /tmp/grafana/bin/grafana-server /grafana-server
-COPY --from=go-builder /tmp/grafana/public /public
-COPY --from=go-builder /tmp/grafana/conf /conf
+# Copy only the final artifacts
+COPY --from=go-builder /tmp/grafana/bin/grafana-server .
+COPY --from=js-builder /tmp/grafana/public ./public
+COPY --from=go-builder /tmp/grafana/conf ./conf
 
 EXPOSE 3000
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
 
-ENTRYPOINT ["/grafana-server"]
-CMD ["-c", "/conf/defaults.ini"]
+CMD ["./grafana-server"]
 ```
 
 ## Last attempted nexlayer.yaml
