@@ -1,15 +1,15 @@
 application:
   name: grafana
   pods:
-    - name: app
-      image: grafana/grafana:latest
-      path: /
-      servicePorts:
-        - 3000
-      vars:
-        GF_SECURITY_ADMIN_PASSWORD: "admin-changeme"
-        GF_USERS_ALLOW_SIGN_UP: "false"
-      volumes:
-        - name: data
-          mountPath: /var/lib/grafana
-          size: 5Gi
+  - name: app
+    image: grafana/grafana:latest
+    path: /
+    servicePorts:
+    - 3000
+    vars:
+      GF_SECURITY_ADMIN_PASSWORD: "admin-changeme"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+    - name: grafana-data
+      mountPath: /var/lib/grafana
+      size: 5Gi
