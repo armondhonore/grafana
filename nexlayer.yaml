@@ -9,7 +9,7 @@ application:
     vars:
       GF_SECURITY_ADMIN_PASSWORD: "admin-changeme"
       GF_USERS_ALLOW_SIGN_UP: "false"
-    volumes:
-    - name: grafana-data
-      mountPath: /var/lib/grafana
-      size: 5Gi
+    # No PVC: a mounted volume at /var/lib/grafana is owned by root, and grafana runs
+    # as uid 472 → "not writable" crash (nexlayer.yaml has no fsGroup/securityContext to
+    # fix ownership). Run grafana on its writable in-image dir (ephemeral; dashboards
+    # reset on restart). Re-add a volume only once the platform supports fsGroup.
